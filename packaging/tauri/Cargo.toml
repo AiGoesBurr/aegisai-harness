@@ -1,6 +1,6 @@
 [package]
 name = "aegisai-harness"
-version = "1.0.62"
+version = "1.0.63"
 edition = "2021"
 description = "AegisAi Harness native Windows desktop shell"
 

@@ -2,6 +2,16 @@
 
 All notable changes to AegisAi Harness are documented here.
 
+## [1.0.63] - 2026-11-28
+
+### Fixed (issue #194)
+- `hardware_profile.suggest()` now includes the recommended `model` from autotune settings.
+- `hardware_profile.apply()` no longer warns about a saved profile's own `id` and `saved` metadata.
+- Two new regression tests in `tests/hardware_profile.test.js`.
+
+### Verification
+- 727 tests pass, 0 failures. Version consistency ok.
+
 ## [1.0.62] - 2026-11-28
 
 ### Fixed

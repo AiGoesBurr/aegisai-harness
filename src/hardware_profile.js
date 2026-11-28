@@ -97,7 +97,11 @@ function active() {
   return v.ok ? v.profile : null;
 }
 function apply(profile) {
-  const v = validate(profile);
+  // Saved profiles carry harness metadata that is not user-configurable.
+  const clean = Object.assign({}, profile || {});
+  delete clean.id;
+  delete clean.saved;
+  const v = validate(clean);
   if (!v.ok) return v;
   const p = v.profile;
   const env = {};
@@ -130,6 +134,7 @@ function suggest() {
     return { ok: true, profile: {
       name: 'auto-' + String(t.profile || 'detected').replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 40),
       backendType: s.backendType, engine: s.engine, quant: s.quantization, context: Number(s.context) || 8192,
+      model: s.model,
       notes: String(t.note || '').slice(0, 500) || 'Generated from detected hardware — review before sharing.',
     } };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }

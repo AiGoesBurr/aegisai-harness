@@ -65,11 +65,23 @@ test('hardware_profile: active profile applies env at startup', () => {
   assert.equal(settings.BACKEND_TYPE, 'llamacpp');
 });
 
-test('hardware_profile: suggest produces a usable profile', () => {
+test('hardware_profile: suggest produces a usable profile including model', () => {
   const s = hp.suggest();
   assert.equal(s.ok, true);
   const v = hp.validate(s.profile);
   assert.equal(v.ok, true);
+  assert.equal(typeof s.profile.model, 'string');
+  assert.ok(s.profile.model.length > 0);
+});
+
+test('hardware_profile: applying a saved profile ignores harness metadata', () => {
+  const saved = hp.get('my-amd-vulkan');
+  assert.ok(saved && saved.id && saved.saved);
+  const applied = hp.apply(saved);
+  assert.equal(applied.ok, true);
+  assert.deepEqual(applied.warnings, []);
+  assert.equal(applied.profile.id, undefined);
+  assert.equal(applied.profile.saved, undefined);
 });
 
 test('hardware_profile: startup loader, routes and MCP tools wired', () => {
