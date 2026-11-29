@@ -65,7 +65,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cargo/bin/cargo-tauri.exe
-          key: ${{ runner.os }}-tauri-cli-${{ env.TAURI_CLI_VERSION }}-${{ hashFiles('packaging/tauri/Cargo.lock') }}
+          # App version bumps rewrite Cargo.lock; keying on it would invalidate
+          # the CLI cache every release. TAURI_CLI_VERSION is the version pin.
+          key: ${{ runner.os }}-tauri-cli-${{ env.TAURI_CLI_VERSION }}
       - name: Install Tauri CLI
         shell: pwsh
         run: |
