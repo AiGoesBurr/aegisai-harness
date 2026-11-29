@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const crypto = require('node:crypto');
 const pf = require('../src/gguf_preflight');
 
 const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
@@ -58,6 +59,28 @@ test('gguf_preflight: raw token tables never produce false positives', async () 
     const r = await pf.scan(file);
     assert.deepEqual(r.findings, []);
     assert.deepEqual(r.warnings, []);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('gguf_preflight: /bin/sh and hidden control/format chars are detected', () => {
+  assert.ok(pf.scanTemplate('/bin/sh -c id').some((f) => f.kind === 'shell-download'));
+  const hidden = pf.scanTemplate('ok\u2066bad\u0007text').filter((f) => f.kind === 'hidden-chars');
+  assert.equal(hidden.length, 2);
+  assert.deepEqual(pf.scanTemplate('two\nlines\tand spaces'), []);
+});
+
+test('gguf_preflight: split-model hash covers all shards in order', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aegisai-preflight-'));
+  const names = [1, 2].map((i) => path.join(dir, `split-${String(i).padStart(5, '0')}-of-00002.gguf`));
+  try {
+    const parts = [Buffer.from('shard-one'), Buffer.from('shard-two')];
+    names.forEach((n, i) => fs.writeFileSync(n, parts[i]));
+    const expected = crypto.createHash('sha256').update(Buffer.concat(parts)).digest('hex');
+    const r = await pf.scan(names[0], { expectedSha256: expected });
+    assert.ok(!r.warnings.some((w) => /hash mismatch/.test(w)));
+    assert.equal(r.sha256, expected);
+    assert.equal(r.shards, 2);
+    assert.deepEqual(r.sha256Shards, parts.map((p) => crypto.createHash('sha256').update(p).digest('hex')));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

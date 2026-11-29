@@ -12,9 +12,9 @@ const { shardFiles } = require('./model_fit');
 const TEMPLATE_RULES = [
   { kind: 'ssti', re: /__class__|__subclasses__|__globals__|__builtins__|__import__/gi, detail: 'Jinja/Python sandbox-escape primitive' },
   { kind: 'code-exec', re: /\b(?:eval|exec|compile|os\.system|subprocess|popen)\s*\(/gi, detail: 'code-execution primitive in chat template' },
-  { kind: 'shell-download', re: /\b(?:powershell|cmd\.exe|\/bin\/sh|base64\s+-d|curl|wget)\b/gi, detail: 'shell or download command in chat template' },
+  { kind: 'shell-download', re: /(?:\b(?:powershell|cmd\.exe|base64\s+-d|curl|wget)\b|\/bin\/sh\b)/gi, detail: 'shell or download command in chat template' },
   { kind: 'remote-url', re: /\b(?:https?|ftp):\/\/\d{1,3}(?:\.\d{1,3}){3}\b/gi, detail: 'raw-IP URL in chat template' },
-  { kind: 'hidden-chars', re: /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, detail: 'invisible control characters in chat template' },
+  { kind: 'hidden-chars', re: /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, detail: 'invisible control/format characters in chat template' },
 ];
 const NOTE = 'Static screen only: a clean result cannot prove the weights are harmless.';
 
@@ -27,16 +27,31 @@ function parseHeader(filePath, fileSize) {
   let pos = 0;
   try {
     const need = (n) => { if (n < 0 || pos + n > fileSize) throw new Error('truncated GGUF header'); };
-    const take = (n) => {
-      need(n);
-      const buf = Buffer.alloc(n);
+    // Buffered reads keep large token/merge arrays fast: length prefixes are
+    // interleaved with string bytes, so each needs a read, but from memory.
+    const CHUNK = 256 * 1024;
+    let buf = Buffer.alloc(0);
+    let bufStart = 0;
+    let bufLen = 0;
+    const fill = (n) => {
+      const want = Math.min(Math.max(CHUNK, n), fileSize - pos);
+      buf = Buffer.alloc(want);
+      bufLen = 0;
       let read = 0;
-      while (read < n) {
-        const got = fs.readSync(fd, buf, read, n - read, pos + read);
+      while (read < want) {
+        const got = fs.readSync(fd, buf, read, want - read, pos);
         if (!got) throw new Error('truncated GGUF header');
         read += got;
       }
-      pos += n; return buf;
+      bufStart = pos;
+      bufLen = read;
+    };
+    const take = (n) => {
+      need(n);
+      if (pos < bufStart || pos + n > bufStart + bufLen) fill(n);
+      const off = pos - bufStart;
+      pos += n;
+      return buf.subarray(off, off + n);
     };
     const skip = (n) => { need(n); pos += n; };
     const u32 = () => take(4).readUInt32LE(0);
@@ -122,6 +137,24 @@ function hashFile(filePath) {
   });
 }
 
+// Split models are hashed in shard order so the combined digest matches the
+// bytes/shards reported by the header scan; per-shard digests are kept too.
+async function hashShards(files) {
+  const combined = crypto.createHash('sha256');
+  const perShard = [];
+  for (const file of files) {
+    const hash = crypto.createHash('sha256');
+    await new Promise((resolve, reject) => {
+      const stream = fs.createReadStream(file);
+      stream.on('data', (chunk) => { hash.update(chunk); combined.update(chunk); });
+      stream.on('error', reject);
+      stream.on('end', resolve);
+    });
+    perShard.push(hash.digest('hex'));
+  }
+  return { sha256: combined.digest('hex'), sha256Shards: perShard };
+}
+
 async function scan(filePath, opts) {
   opts = opts || {};
   const result = { ok: false, model: filePath, warnings: [], findings: [], note: NOTE, checkedAt: new Date().toISOString() };
@@ -133,11 +166,12 @@ async function scan(filePath, opts) {
     result.shards = shards.length;
     result.bytes = shards.reduce((sum, p) => sum + fs.statSync(p).size, 0);
     if (opts.expectedSha256) {
-      const actual = await hashFile(filePath);
-      if (actual !== String(opts.expectedSha256).toLowerCase()) {
+      const hashed = await hashShards(shards);
+      if (hashed.sha256 !== String(opts.expectedSha256).toLowerCase()) {
         result.warnings.push('provenance hash mismatch (expected ' + opts.expectedSha256 + ')');
       }
-      result.sha256 = actual;
+      result.sha256 = hashed.sha256;
+      result.sha256Shards = hashed.sha256Shards;
     }
     if (opts.allowUntrusted || process.env.AEGISAI_ALLOW_UNTRUSTED_MODEL === '1') {
       return { ...result, ok: true, skipped: true, hasChatTemplate: false };
@@ -169,4 +203,4 @@ function dispatch(name, args) {
   if (name === 'model_preflight_scan') return scan(args.model, args);
   throw new Error('unknown gguf_preflight tool: ' + name);
 }
-module.exports = { scan, scanTemplate, parseHeader, hashFile, tools, dispatch, NOTE };
+module.exports = { scan, scanTemplate, parseHeader, hashFile, hashShards, tools, dispatch, NOTE };

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to release (e.g. v1.0.67)'
+        description: 'Tag to release (e.g. v1.0.68)'
         required: true
 
 jobs:
@@ -71,8 +71,8 @@ jobs:
         run: |
           $cli = Join-Path $env:USERPROFILE '.cargo\bin\cargo-tauri.exe'
           if (Test-Path $cli) {
-            & cargo tauri --version
-            if ($LASTEXITCODE -eq 0) { Write-Host 'Tauri CLI restored from cache'; exit 0 }
+            $version = (& cargo tauri --version 2>&1 | Out-String)
+            if ($LASTEXITCODE -eq 0 -and $version -match 'tauri-cli\s+v?2\.') { Write-Host 'Tauri CLI restored from cache'; exit 0 }
             Remove-Item $cli -Force
           }
           cargo install tauri-cli --version $env:TAURI_CLI_VERSION --locked

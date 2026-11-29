@@ -4,13 +4,13 @@
 [Setup]
 AppId={{8F3D1B2A-6C4E-4B9A-9D21-AE615A010001}}
 AppName=AegisAi Harness
-AppVersion=1.0.67
+AppVersion=1.0.68
 AppPublisher=AegisAi
 AppPublisherURL=https://github.com/user6811992/aegisai-harness
 DefaultDirName={autopf}\AegisAiHarness
 DefaultGroupName=AegisAi Harness
 OutputDir=..\..\dist
-OutputBaseFilename=AegisAi-Harness-1.0.67-Setup
+OutputBaseFilename=AegisAi-Harness-1.0.68-Setup
 Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=lowest

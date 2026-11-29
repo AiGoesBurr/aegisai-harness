@@ -2,6 +2,18 @@
 
 All notable changes to AegisAi Harness are documented here.
 
+## [1.0.68] - 2026-11-29
+
+### Fixed (preflight review on Arc A770)
+- `/bin/sh` in the shell-download rule now matches (the leading word boundary previously prevented it).
+- Hidden-character rule covers bidi isolates U+2066–U+2069, format chars U+2060–U+206F and C0 controls, while still allowing normal tab/newline in templates.
+- Split GGUF provenance hashes all shards in order; `sha256Shards` exposes each shard digest so the combined hash agrees with `bytes`/`shards`.
+- Buffered header reads replace per-string syscalls on large tokenizer/merge arrays: cold scans of real GGUFs dropped from ~11 s to ~45 ms (partner measured up to 44 s before).
+- Release CI now verifies a cached `tauri-cli` reports a 2.x version before trusting it, falling back to a fresh install otherwise.
+
+### Verification
+- 744 tests pass, 0 failures. Version consistency ok. Local hardware: 25 GGUFs clean, scan timings 40–47 ms.
+
 ## [1.0.67] - 2026-11-29
 
 ### Added
