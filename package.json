@@ -1,6 +1,6 @@
 {
   "name": "aegisai-harness",
-  "version": "1.0.64",
+  "version": "1.0.65",
   "description": "AegisAi Harness — feature-rich, local-only AI agent harness",
   "type": "commonjs",
   "main": "src/index.js",

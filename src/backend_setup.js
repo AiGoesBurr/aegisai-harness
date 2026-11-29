@@ -185,6 +185,21 @@ async function ensure(type, opts) {
     error: running ? null : 'backend did not become healthy at ' + url };
 }
 
+async function ensureFromProfile(profile, opts) {
+  opts = opts || {};
+  const type = profile && profile.backendType;
+  const s = spec(type);
+  if (!s.ok) return s;
+  if (s.type !== 'llamacpp') return { ok: false, skipped: true, reason: 'auto-restart supports llamacpp only' };
+  if (!profile.model) return { ok: false, skipped: true, reason: 'no model path in hardware profile' };
+  return ensure(s.type, {
+    confirmed: true, install: false, start: true,
+    model: profile.model, context: profile.context, threads: profile.threads,
+    gpuLayers: profile.gpuLayers, device: profile.device,
+    waitMs: opts.waitMs || 20000,
+  });
+}
+
 function tools() {
   return [
     { name: 'backend_status', description: 'Check whether a backend is installed and reachable.', inputSchema: { type: 'object', properties: { type: { type: 'string' } }, required: ['type'] } },
@@ -199,4 +214,4 @@ async function dispatch(name, args) {
   if (name === 'backend_ensure') return ensure(args.type, args);
   throw new Error('unknown backend_setup tool: ' + name);
 }
-module.exports = { SPECS, BACKEND_DIR, resolveAsset, downloadBackend, spec, knownPaths, binaryPath, hasBinary, healthy, launchArgs, status, plan, ensure, tools, dispatch };
+module.exports = { SPECS, BACKEND_DIR, resolveAsset, downloadBackend, spec, knownPaths, binaryPath, hasBinary, healthy, launchArgs, status, plan, ensure, ensureFromProfile, tools, dispatch };

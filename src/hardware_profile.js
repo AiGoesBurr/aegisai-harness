@@ -22,6 +22,7 @@ const FIELDS = {
   threads: (v) => Number.isInteger(v) && v >= 1 && v <= 128,
   gpuLayers: (v) => Number.isInteger(v) && v >= 0 && v <= 999,
   host: (v) => typeof v === 'string' && /^[a-zA-Z0-9._-]{1,60}$/.test(v),
+  device: (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,20}$/.test(v),
   port: (v) => Number.isInteger(v) && v >= 1 && v <= 65535,
   model: (v) => typeof v === 'string' && v.length <= 260 && !/[\x00-\x1f]/.test(v),
   flags: (v) => Array.isArray(v) && v.length <= 16 && v.every((f) => typeof f === 'string' && /^-{1,2}[a-zA-Z0-9._=@:/,+*-]{1,60}$/.test(f)),

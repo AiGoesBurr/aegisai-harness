@@ -22,6 +22,7 @@ const baseProfile = {
   gpuLayers: 40,
   host: '127.0.0.1',
   port: 8081,
+  device: 'Vulkan0',
   model: 'D:\\AiModels\\model.gguf',
   flags: ['--n-gpu-to-vulkan'],
   notes: 'RX 5700 XT 8GB',
@@ -125,6 +126,7 @@ test('hardware_profile: startup loader, routes and MCP tools wired', () => {
   const ui = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
   assert.ok(idx.includes('./hardware_profile'));
   assert.ok(idx.includes("'/api/hardware-profile'"));
+  assert.ok(idx.includes('ensureFromProfile'));
   assert.ok(mcp.includes('./hardware_profile'));
   assert.ok(mcp.includes("name.startsWith('hardware_profile')"));
   assert.ok(ui.includes('/api/hardware-profile'));

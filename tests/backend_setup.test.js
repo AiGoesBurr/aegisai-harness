@@ -54,6 +54,16 @@ test('backend_setup: hardware profile fields become llama-server args', () => {
   assert.equal(bs.launchArgs(s, {}), null);
 });
 
+test('backend_setup: profile auto-restart guards non-llamacpp and missing model', async () => {
+  const skip1 = await bs.ensureFromProfile({ backendType: 'ollama', model: 'x' }, {});
+  assert.equal(skip1.skipped, true);
+  const skip2 = await bs.ensureFromProfile({ backendType: 'llamacpp' }, {});
+  assert.equal(skip2.skipped, true);
+  assert.match(skip2.reason, /no model/);
+  const args = bs.launchArgs(bs.spec('llamacpp'), { model: 'm.gguf', context: 16384, threads: 8, gpuLayers: 999, device: 'Vulkan0' });
+  assert.ok(args.includes('-dev') && args.includes('Vulkan0'));
+});
+
 test('backend_setup: status returns structured capability', async () => {
   const s = await bs.status('ollama');
   assert.equal(s.ok, true);

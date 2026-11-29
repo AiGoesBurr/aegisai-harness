@@ -2,6 +2,16 @@
 
 All notable changes to AegisAi Harness are documented here.
 
+## [1.0.65] - 2026-11-29
+
+### Fixed (issue #196 — server lifecycle)
+- The harness now auto-restarts a configured local `llama-server` on startup when the active hardware profile names a GGUF model. Previously, stopping the app killed its child server and chat failed until manual restart.
+- Hardware profiles accept an optional `device` field (e.g. `Vulkan0`) for the auto-restart launch args.
+- Three regression tests added across `backend_setup` and `hardware_profile`.
+
+### Verification
+- 730 tests pass, 0 failures. Version consistency ok.
+
 ## [1.0.64] - 2026-11-29
 
 ### Fixed (issue #195 — cross-hardware validation on Intel Arc A770)

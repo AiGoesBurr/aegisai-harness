@@ -99,6 +99,20 @@ async function main() {
   }
   await detectBackend();
   logger.info('backend', { type: getType(), url: getUrl() });
+  // A harness-started llama-server may not survive an app restart; bring it
+  // back when the user's active hardware profile names a local model.
+  try {
+    const hp = require('./hardware_profile');
+    const p = hp.active();
+    if (p && p.backendType === 'llamacpp' && p.model) {
+      const bs = require('./backend_setup');
+      const url = process.env.BACKEND_URL || 'http://127.0.0.1:8081';
+      if (!(await bs.healthy('llamacpp', url, 1500))) {
+        const started = await bs.ensureFromProfile(p, { waitMs: 20000 });
+        logger.info('backend auto-restart', { ok: started.ok, error: started.error || null });
+      }
+    }
+  } catch (e) {}
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     db.open(path.join(DATA_DIR, 'harness.db'));
