@@ -145,6 +145,14 @@ function OnboardingWizard({ onComplete }) {
       toast('Setup failed: ' + (e && e.message ? e.message : e), 'error');
       return;
     }
+    try {
+      const setup = await apiFetch('/api/backend/setup?type=' + encodeURIComponent(backend));
+      const s = await setup.json().catch(() => ({}));
+      if (!setup.ok || !s.ok || !s.running) throw new Error(s.error || 'backend is not healthy at ' + (s.url || backend));
+    } catch (e) {
+      toast('Setup failed: backend not ready to chat (' + (e && e.message ? e.message : e) + ')', 'error');
+      return;
+    }
     try { localStorage.setItem('onboarded', '1'); } catch (e) {}
     onComplete();
   }
@@ -193,7 +201,7 @@ function OnboardingWizard({ onComplete }) {
           <p class="hint">In open mode, anyone on your network can access the harness. A token is strongly recommended.</p>
         ` : null}
         ${step === 4 ? html`
-          <p>Setup complete! You're ready to start chatting.</p>
+          <p>Setup saved! Backend health is checked before chat.</p>
           <p class="hint">Use <kbd>Ctrl+K</kbd> to open the command palette anytime. Press <kbd>?</kbd> for help.</p>
         ` : null}
         <div class="onboarding-actions">
@@ -271,6 +279,7 @@ function ConfigModal({ cfg, setCfg, onClose }) {
       const r = await apiFetch('/api/hardware-profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+      if (d.warnings && d.warnings.length) toast('Profile warnings: ' + d.warnings.join('; '), 'error');
       await loadProfiles();
       return d;
     } catch (e) { toast('Profile action failed: ' + (e && e.message ? e.message : e), 'error'); return null; }
@@ -374,7 +383,7 @@ function ConfigModal({ cfg, setCfg, onClose }) {
             ${profiles.map((p) => html`
               <div class="model-item">
                 <span class="model-name">${p.name}${p.active ? ' (active)' : ''}</span>
-                <span class="hint">${p.engine || p.backendType || ''} ${p.quant || ''} ${p.context || ''}</span>
+                <span class="hint">${p.backendType || p.engine || ''} ${p.quant || ''} ${p.context || ''}${p.warnings && p.warnings.length ? ' ⚠️ ' + p.warnings.join('; ') : ''}</span>
                 <button class="btn-sm" onClick=${() => postProfile({ action: 'apply', name: p.name })}>Apply</button>
                 <button class="btn-sm" onClick=${() => postProfile({ action: 'remove', name: p.name })}>Delete</button>
               </div>

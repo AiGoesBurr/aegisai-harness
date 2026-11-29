@@ -2,6 +2,18 @@
 
 All notable changes to AegisAi Harness are documented here.
 
+## [1.0.66] - 2026-11-29
+
+### Added / Fixed (coordinated backend + profile batch)
+- **Owned-backend shutdown**: only children spawned by the harness are tracked and stopped on SIGINT/SIGTERM/exit; externally started backends are never killed. Ollama autostart uses the same tracked path.
+- **Backend startup health check** before reporting chat-ready; active profile respawn remains.
+- **Profile `backendType` canonical, `engine` alias**: mismatches warn, matching variants like `llama.cpp (Vulkan)` preserved; `suggest()` no longer copies an Ollama engine onto a llama.cpp backend.
+- **`/api/context` dynamic limit**: uses `AEGISAI_CONTEXT`, then active profile context, then 8192; ratio uses the same limit.
+- UI renders `backendType` before `engine`; regression tests added.
+
+### Verification
+- 734 tests pass, 0 failures. Version consistency ok.
+
 ## [1.0.65] - 2026-11-29
 
 ### Fixed (issue #196 — server lifecycle)

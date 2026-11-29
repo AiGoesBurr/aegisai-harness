@@ -8,9 +8,9 @@
 
 A **feature-rich, local-only AI agent harness** — OpenCode-class runtime, but
 offline-first: no cloud dependencies, no telemetry. Phases 1–5 complete
-(92/96 roadmap items), 384 modules, 730 tests, CI green.
+(92/96 roadmap items), 384 modules, 734 tests, CI green.
 
-> Status: v1.0.65 (see [ROADMAP.md](./ROADMAP.md)).
+> Status: v1.0.66 (see [ROADMAP.md](./ROADMAP.md)).
 > **Successor to [aegisai-next](https://github.com/user6811992/aegisai-next)** — that project is deprecated; all features have been ported here.
 > **Live docs:** https://user6811992.github.io/aegisai-harness/
 
@@ -174,7 +174,7 @@ CI enforces `node scripts/check-version-consistency.js` so `package.json`, the i
 
 ```bash
 # PowerShell (in the download folder)
-Get-FileHash .\AegisAi-Harness-1.0.65-Setup.exe -Algorithm SHA256
+Get-FileHash .\AegisAi-Harness-1.0.66-Setup.exe -Algorithm SHA256
 ```
 
 ## Environment variables
@@ -206,7 +206,7 @@ See [docs/TROUBLESHOOTING.md](./docs/TROUBLESHOOTING.md) for full details. Quick
 ```
 src/              384 modules (agent, tools, backends, storage, integrations, ...)
 public/           web UI (Preact + Tailwind vendored locally, no build step)
-tests/            730 tests (node:test)
+tests/            734 tests (node:test)
 packaging/        Windows/macOS/Linux installers + binary build
 docs/             landing page, setup guides, future integrations matrix
 vendor/aegis      Aegis Method Pack (git submodule, 22 skills)

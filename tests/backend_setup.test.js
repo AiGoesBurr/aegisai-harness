@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
+const { EventEmitter } = require('node:events');
 const fs = require('fs');
 const path = require('path');
 const bs = require('../src/backend_setup');
@@ -62,6 +63,24 @@ test('backend_setup: profile auto-restart guards non-llamacpp and missing model'
   assert.match(skip2.reason, /no model/);
   const args = bs.launchArgs(bs.spec('llamacpp'), { model: 'm.gguf', context: 16384, threads: 8, gpuLayers: 999, device: 'Vulkan0' });
   assert.ok(args.includes('-dev') && args.includes('Vulkan0'));
+});
+
+test('backend_setup: only harness-owned children are stopped', async () => {
+  const url = 'http://127.0.0.1:8081';
+  const owned = new EventEmitter();
+  owned.exitCode = null; owned.signalCode = null; owned.killed = false;
+  owned.kill = (signal) => { owned.killed = true; owned.signalCode = signal; owned.emit('exit', null, signal); return true; };
+  const external = new EventEmitter();
+  external.exitCode = null; external.signalCode = null; external.killed = false;
+  external.kill = () => { external.killed = true; return true; };
+
+  assert.equal(bs.isHarnessOwned('llamacpp', url), false);
+  bs.trackOwned('llamacpp', url + '/', owned);
+  assert.equal(bs.isHarnessOwned('llamacpp', url), true);
+  await bs.stopOwnedChildren();
+  assert.equal(owned.killed, true);
+  assert.equal(bs.isHarnessOwned('llamacpp', url), false);
+  assert.equal(external.killed, false); // external backends are never registered, never killed
 });
 
 test('backend_setup: status returns structured capability', async () => {

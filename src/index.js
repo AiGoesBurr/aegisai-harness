@@ -30,6 +30,18 @@ function askApproval(name, args) {
 }
 
 async function main() {
+  let shuttingDown = false;
+  async function shutdown() {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    try { await require('./backend_setup').stopOwnedChildren(); } catch (e) {}
+    process.exit(0);
+  }
+  // Stop only harness-owned backend children; external servers are left alone.
+  process.once('SIGINT', () => { void shutdown(); });
+  process.once('SIGTERM', () => { void shutdown(); });
+  process.on('exit', () => { try { require('./backend_setup').stopOwnedChildrenSync(); } catch (e) {} });
+
   if (process.argv.includes('--init')) {
     const rootIdx = process.argv.indexOf('--root');
     const root = rootIdx >= 0 ? process.argv[rootIdx + 1] : process.cwd();
@@ -98,7 +110,6 @@ async function main() {
     try { require('./backends').setBackend(process.env.BACKEND_TYPE, process.env.BACKEND_URL || undefined); } catch (e) {}
   }
   await detectBackend();
-  logger.info('backend', { type: getType(), url: getUrl() });
   // A harness-started llama-server may not survive an app restart; bring it
   // back when the user's active hardware profile names a local model.
   try {
@@ -106,13 +117,19 @@ async function main() {
     const p = hp.active();
     if (p && p.backendType === 'llamacpp' && p.model) {
       const bs = require('./backend_setup');
-      const url = process.env.BACKEND_URL || 'http://127.0.0.1:8081';
+      const url = process.env.BACKEND_URL || getUrl() || 'http://127.0.0.1:8081';
       if (!(await bs.healthy('llamacpp', url, 1500))) {
-        const started = await bs.ensureFromProfile(p, { waitMs: 20000 });
+        const started = await bs.ensureFromProfile(p, { waitMs: 20000, url });
         logger.info('backend auto-restart', { ok: started.ok, error: started.error || null });
+        if (started.ok) {
+          setBackend('llamacpp', started.url);
+          process.env.BACKEND_TYPE = 'llamacpp';
+          process.env.BACKEND_URL = started.url;
+        }
       }
     }
   } catch (e) {}
+  logger.info('backend', { type: getType(), url: getUrl(), ready: await healthCheck() });
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     db.open(path.join(DATA_DIR, 'harness.db'));
@@ -1091,7 +1108,8 @@ async function main() {
         const history = getSessionMessages(sid);
         const tokens = tokenizer.countMessages(history || []);
         const tl = sessionToolLogs.get(sid) || [];
-        sendJson(res, 200, { tokens, limit: 8192, ratio: +(tokens / 8192).toFixed(3), compacted: tl.some((t) => t.name === '__compact__') });
+        const limit = require('./hardware_profile').contextLimit();
+        sendJson(res, 200, { tokens, limit, ratio: +(tokens / limit).toFixed(3), compacted: tl.some((t) => t.name === '__compact__') });
         return;
       }
       if (req.url.split('?')[0] === '/mcp') {

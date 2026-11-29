@@ -153,9 +153,8 @@ async function detectBackend() {
   // Auto-start Ollama if not running (unless disabled via AEGISAI_AUTO_START_OLLAMA=false)
   if (!state.type && process.env.AEGISAI_AUTO_START_OLLAMA !== 'false') {
     try {
-      const { spawn } = require('child_process');
-      const child = spawn('ollama', ['serve'], { detached: true, stdio: 'ignore', shell: true });
-      child.unref();
+      // Harness-owned child; shutdown kills only what we started here.
+      require('../backend_setup').startOwned('ollama', 'http://127.0.0.1:11434', 'ollama', ['serve']);
       // Wait for Ollama to start (up to 10 seconds)
       for (let i = 0; i < 10; i++) {
         await new Promise((resolve) => setTimeout(resolve, 1000));

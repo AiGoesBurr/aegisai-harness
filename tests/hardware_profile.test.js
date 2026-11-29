@@ -54,6 +54,32 @@ test('hardware_profile: save, list, get, export, import', () => {
   assert.equal(hp.list().length, 1);
 });
 
+test('hardware_profile: backendType is canonical; engine aliases normalize; variants and mismatches are preserved', () => {
+  const variant = hp.validate({ name: 'arc', backendType: 'llama.cpp', engine: 'llama.cpp (Vulkan)' });
+  assert.equal(variant.profile.backendType, 'llamacpp');
+  assert.equal(variant.profile.engine, 'llama.cpp (Vulkan)');
+  assert.deepEqual(variant.warnings, []);
+
+  const legacyEngine = hp.validate({ name: 'lm', engine: 'LM Studio' });
+  assert.equal(legacyEngine.profile.backendType, 'lmstudio');
+  assert.equal(legacyEngine.profile.engine, 'LM Studio');
+
+  const mismatch = hp.validate({ name: 'mismatch', backendType: 'llamacpp', engine: 'ollama' });
+  assert.equal(mismatch.profile.backendType, 'llamacpp'); // never silently switch backends
+  assert.equal(mismatch.profile.engine, 'ollama');
+  assert.ok(mismatch.warnings.some((w) => w.includes('keeping backendType')));
+});
+
+test('hardware_profile: list normalizes legacy engine-only profiles and orders backendType before engine', () => {
+  fs.mkdirSync(hp.DIR(), { recursive: true });
+  fs.writeFileSync(path.join(hp.DIR(), 'legacy.json'), JSON.stringify({ name: 'legacy', engine: 'llama.cpp (Vulkan)', quant: 'Q5_K_M' }));
+  const listed = hp.list().find((p) => p.name === 'legacy');
+  assert.equal(listed.backendType, 'llamacpp');
+  assert.equal(listed.engine, 'llama.cpp (Vulkan)');
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
+  assert.ok(ui.includes('p.backendType || p.engine'));
+});
+
 test('hardware_profile: active profile applies env at startup', () => {
   assert.equal(hp.setActive('my-amd-vulkan').ok, true);
   const applied = hp.applyActive();
@@ -119,6 +145,36 @@ test('hardware_profile: suggest prefers current backend and configured model', (
   }
 });
 
+test('hardware_profile: contextLimit uses env then active profile then default', () => {
+  const prev = process.env.AEGISAI_CONTEXT;
+  try {
+    process.env.AEGISAI_CONTEXT = '32768';
+    assert.equal(hp.contextLimit(), 32768);
+    delete process.env.AEGISAI_CONTEXT;
+    assert.equal(hp.contextLimit(), baseProfile.context);
+  } finally {
+    if (prev == null) delete process.env.AEGISAI_CONTEXT; else process.env.AEGISAI_CONTEXT = prev;
+  }
+  const fresh = path.join(__dirname, '..', 'src', 'hardware_profile.js');
+  // Isolated module with no active profile -> 8192 default.
+  const tmp2 = fs.mkdtempSync(path.join(os.tmpdir(), 'aegisai-ctx-'));
+  const savedDir = process.env.AEGISAI_DATA_DIR;
+  try {
+    process.env.AEGISAI_DATA_DIR = tmp2;
+    delete require.cache[require.resolve(path.join(SRC, 'core', 'config'))];
+    delete require.cache[require.resolve(fresh)];
+    const freshHp = require(fresh);
+    delete process.env.AEGISAI_CONTEXT;
+    assert.equal(freshHp.contextLimit(), 8192);
+  } finally {
+    if (savedDir == null) delete process.env.AEGISAI_DATA_DIR; else process.env.AEGISAI_DATA_DIR = savedDir;
+    delete require.cache[require.resolve(path.join(SRC, 'core', 'config'))];
+    delete require.cache[require.resolve(fresh)];
+    require(fresh);
+    fs.rmSync(tmp2, { recursive: true, force: true });
+  }
+});
+
 test('hardware_profile: startup loader, routes and MCP tools wired', () => {
   const root = path.join(__dirname, '..');
   const idx = fs.readFileSync(path.join(root, 'src', 'index.js'), 'utf8');
@@ -127,6 +183,7 @@ test('hardware_profile: startup loader, routes and MCP tools wired', () => {
   assert.ok(idx.includes('./hardware_profile'));
   assert.ok(idx.includes("'/api/hardware-profile'"));
   assert.ok(idx.includes('ensureFromProfile'));
+  assert.ok(idx.includes('contextLimit()'));
   assert.ok(mcp.includes('./hardware_profile'));
   assert.ok(mcp.includes("name.startsWith('hardware_profile')"));
   assert.ok(ui.includes('/api/hardware-profile'));

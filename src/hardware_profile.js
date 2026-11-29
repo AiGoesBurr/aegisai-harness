@@ -6,16 +6,24 @@
 const fs = require('fs');
 const path = require('path');
 const { DATA_DIR } = require('./core/config');
-const { isSupportedBackend } = require('./backends');
+const { isSupportedBackend, normalizeBackendType } = require('./backends');
 
 const DIR = () => path.join(DATA_DIR, 'profiles');
 const ACTIVE = () => path.join(DIR(), 'active.json');
 const safeName = (n) => String(n || '').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64);
 
 // field -> validator (returns true when the value is safe)
+function canonicalBackendType(v) {
+  if (typeof v !== 'string') return '';
+  let t = normalizeBackendType(v).trim().replace(/\s*\(.*\)\s*$/, '').trim();
+  if (t === 'openai-compatible' || t === 'openai compatible') t = 'openai';
+  return isSupportedBackend(t) ? normalizeBackendType(t) : '';
+}
+function canonicalEngine(v) { return canonicalBackendType(v); }
+
 const FIELDS = {
   name: (v) => typeof v === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._ -]{0,63}$/.test(v),
-  backendType: (v) => typeof v === 'string' && isSupportedBackend(v),
+  backendType: (v) => canonicalBackendType(v) !== '',
   engine: (v) => typeof v === 'string' && /^[a-zA-Z0-9._() -]{1,40}$/.test(v),
   quant: (v) => typeof v === 'string' && /^[a-zA-Z0-9._-]{1,24}$/.test(v),
   context: (v) => Number.isInteger(v) && v >= 512 && v <= 262144,
@@ -38,6 +46,19 @@ function validate(input) {
     if (v === undefined || v === '') continue;
     if (!FIELDS[k](v)) { warnings.push('dropped invalid field: ' + k); continue; }
     out[k] = v;
+  }
+  // backendType is canonical; engine is descriptive/alias metadata, not a second switch.
+  if (out.backendType) out.backendType = canonicalBackendType(out.backendType);
+  const hasBackendType = src.backendType != null && String(src.backendType).trim() !== '';
+  if (!out.backendType && !hasBackendType && out.engine) {
+    const inferred = canonicalEngine(out.engine);
+    if (inferred) out.backendType = inferred;
+  }
+  if (out.backendType && out.engine) {
+    const engineBackend = canonicalEngine(out.engine);
+    if (engineBackend && engineBackend !== out.backendType) {
+      warnings.push('backendType "' + out.backendType + '" does not match engine "' + out.engine + '"; keeping backendType');
+    }
   }
   if (!out.name) return { ok: false, error: 'profile name is required', warnings };
   return { ok: true, profile: out, warnings };
@@ -62,7 +83,12 @@ function list() {
   return fs.readdirSync(DIR()).filter((f) => f.endsWith('.json') && f !== 'active.json').map((f) => {
     try {
       const p = JSON.parse(fs.readFileSync(path.join(DIR(), f), 'utf8'));
-      return { id: p.id, name: p.name, backendType: p.backendType, engine: p.engine, quant: p.quant, context: p.context, saved: p.saved, active: p.name === activeName };
+      const clean = { ...p };
+      delete clean.id; delete clean.saved; delete clean.active;
+      const v = validate(clean);
+      if (!v.ok) return null;
+      const q = v.profile;
+      return { id: p.id, name: q.name, backendType: q.backendType, engine: q.engine, quant: q.quant, context: q.context, saved: p.saved, active: q.name === activeName, warnings: v.warnings };
     } catch (e) { return null; }
   }).filter(Boolean);
 }
@@ -134,12 +160,19 @@ function applyActive() {
   const p = active();
   return p ? apply(p) : { ok: false, skipped: true, reason: 'no active hardware profile' };
 }
+function contextLimit(env = process.env) {
+  const n = Number(env.AEGISAI_CONTEXT || 0);
+  if (Number.isInteger(n) && n >= 512 && n <= 262144) return n;
+  const p = active();
+  if (p && Number.isInteger(p.context) && p.context >= 512 && p.context <= 262144) return p.context;
+  return 8192;
+}
 function suggest() {
   try {
     const t = require('./hardware_autotune').tune(null, { dryRun: true });
     const s = t.settings || {};
     const b = require('./backends');
-    const backendType = b.getType() || s.backendType;
+    const backendType = canonicalBackendType(b.getType() || s.backendType || 'ollama');
     // Prefer the model actually configured/running locally over a generic tag
     // that may not be installed.
     let model = process.env.AEGISAI_MODEL || '';
@@ -156,7 +189,8 @@ function suggest() {
       notes: String(t.note || '').slice(0, 500) || 'Generated from detected hardware — review before sharing.',
     };
     if (model && model.length <= 260) profile.model = model;
-    return { ok: true, profile };
+    const v = validate(profile);
+    return { ok: v.ok, profile: v.profile, warnings: v.warnings, ...(v.ok ? {} : { error: v.error }) };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
 
@@ -183,4 +217,4 @@ async function dispatch(name, args) {
   if (name === 'hardware_profile_import') return importProfile(args.json);
   throw new Error('unknown hardware_profile tool: ' + name);
 }
-module.exports = { DIR, ACTIVE, FIELDS, safeName, validate, save, get, list, remove, exportProfile, importProfile, setActive, active, apply, applyActive, suggest, tools, dispatch };
+module.exports = { DIR, ACTIVE, FIELDS, safeName, validate, save, get, list, remove, exportProfile, importProfile, setActive, active, apply, applyActive, contextLimit, suggest, tools, dispatch };
