@@ -266,6 +266,27 @@ function ConfigModal({ cfg, setCfg, onClose }) {
   const [scanRoot, setScanRoot] = useState('');
   const [profiles, setProfiles] = useState([]);
   const [importText, setImportText] = useState('');
+  const [safety, setSafety] = useState(null);
+
+  async function loadSafety() {
+    const out = {};
+    try {
+      const hp = await API('/api/hardware-profile');
+      out.profile = hp.active || null;
+      const type = (out.profile && (out.profile.backendType || out.profile.engine)) || cfg.BACKEND_TYPE || 'ollama';
+      const bs = await API('/api/backend/setup?type=' + encodeURIComponent(type));
+      out.backend = bs.ok ? bs : null;
+      const ctx = await API('/api/context');
+      out.contextLimit = ctx.limit;
+    } catch (e) {}
+    setSafety(out);
+  }
+  useEffect(() => { if (tab === 'config') loadSafety(); }, [tab]);
+
+  // Trust/canary fields are intentionally not rendered until the ledger API
+  // exists — showing placeholder scores would imply a check that never ran.
+  const activeProfile = safety && safety.profile ? safety.profile : null;
+  const flaggedCount = scanResults.filter((m) => m.safety && m.safety.warnings && m.safety.warnings.length).length;
 
   async function loadProfiles() {
     try {
@@ -341,6 +362,14 @@ function ConfigModal({ cfg, setCfg, onClose }) {
               <input value=${local[k] || ''} onInput=${(e) => setLocal({ ...local, [k]: e.target.value })} />
             </label>
           `)}
+          <div class="discover-section" style="margin-top:16px">
+            <h3>Model safety &amp; status</h3>
+            <p class="hint">Backend: <strong>${(safety && safety.backend && safety.backend.type) || cfg.BACKEND_TYPE || 'auto'}</strong> ${safety && safety.backend ? (safety.backend.running ? '· ready' : '· offline') : ''} ${safety && safety.backend ? (safety.backend.harnessOwned ? '· harness-managed' : '· external') : ''} ${safety && safety.backend && safety.backend.url ? '· ' + safety.backend.url : ''}</p>
+            <p class="hint">Profile: <strong>${activeProfile ? activeProfile.name : 'none'}</strong>${activeProfile && activeProfile.model ? ' · ' + String(activeProfile.model).split(/[\\/]/).pop() : ''}${safety && safety.contextLimit ? ' · context ' + safety.contextLimit : ''}</p>
+            <p class="hint">Model scan: ${scanResults.length ? flaggedCount + ' of ' + scanResults.length + ' flagged' : 'not run yet'}</p>
+            <button class="btn-secondary" onClick=${() => { scanDrives(); setTab('discover'); }}>Scan models</button>
+            <p class="hint">Static screening cannot detect behavioral backdoors in weights. Keep auto-approve off for untrusted models.</p>
+          </div>
         ` : null}
         ${tab === 'models' ? html`
           <div class="model-list">
