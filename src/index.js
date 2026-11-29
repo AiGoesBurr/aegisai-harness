@@ -281,7 +281,7 @@ async function main() {
       if (method !== 'GET') return 'execute';
       // Side-effecting GETs require execute, not read.
       if (urlPath === '/api/probe' || urlPath === '/api/ab-test' || urlPath === '/api/i18n') return 'execute';
-      const readOnly = ['/api/version', '/api/config', '/api/models', '/api/models/scan', '/api/models/hf-search',
+      const readOnly = ['/api/version', '/api/config', '/api/models', '/api/models/scan', '/api/models/trust', '/api/models/hf-search',
         '/api/context', '/api/sessions', '/api/sessions/search', '/api/search-sessions', '/api/files', '/api/file',
         '/api/projects', '/api/skills', '/api/memories', '/api/errors', '/api/integrations', '/api/dag-runs',
         '/api/stream', '/api/events'];
@@ -616,6 +616,48 @@ async function main() {
             }
           } catch (e) {}
           sendJson(res, 200, { models: found, backend });
+          return;
+        }
+        if (req.url.split('?')[0] === '/api/models/trust') {
+          const modelTrust = require('./model_trust');
+          if (req.method === 'GET') {
+            const sha = new URL(req.url, 'http://x').searchParams.get('sha256');
+            if (sha) {
+              const model = modelTrust.get(sha);
+              if (!model) { sendJson(res, 404, { ok: false, error: 'unknown model sha256' }); return; }
+              sendJson(res, 200, { ok: true, model });
+              return;
+            }
+            sendJson(res, 200, { ok: true, version: modelTrust.VERSION, models: modelTrust.list() });
+            return;
+          }
+          if (req.method === 'POST') {
+            const parsed = await readJson(req);
+            if (!parsed || typeof parsed.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(parsed.sha256)) {
+              sendJson(res, 400, { ok: false, error: 'sha256 must be 64 hex characters' });
+              return;
+            }
+            if (typeof parsed.trusted !== 'boolean') {
+              sendJson(res, 400, { ok: false, error: 'trusted must be a boolean' });
+              return;
+            }
+            if (parsed.notes !== undefined && typeof parsed.notes !== 'string') {
+              sendJson(res, 400, { ok: false, error: 'notes must be a string' });
+              return;
+            }
+            const updated = modelTrust.setTrusted(parsed.sha256, parsed.trusted, parsed.notes);
+            sendJson(res, updated.ok ? 200 : 404, updated);
+            return;
+          }
+        }
+        if (req.method === 'POST' && req.url.split('?')[0] === '/api/models/trust/canary') {
+          const parsed = await readJson(req);
+          if (!parsed || typeof parsed.sha256 !== 'string') {
+            sendJson(res, 400, { ok: false, error: 'sha256 is required' });
+            return;
+          }
+          const updated = require('./model_trust').setCanary(parsed.sha256, parsed.canary);
+          sendJson(res, updated.ok ? 200 : 400, updated);
           return;
         }
         if (req.method === 'POST' && req.url.split('?')[0] === '/api/export') {
