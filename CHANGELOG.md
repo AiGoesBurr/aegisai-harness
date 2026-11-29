@@ -2,6 +2,15 @@
 
 All notable changes to AegisAi Harness are documented here.
 
+## [1.0.69] - 2026-11-29
+
+### Added
+- **Standalone model safety/status card** in the Config UI: backend type/ready/owned/url, active profile + model + context limit, and a model-scan summary with a Scan models button and a static-scan limitation note. Uses only existing endpoints (`/api/backend/setup`, `/api/context`, `/api/hardware-profile`, `/api/models/scan`); no fabricated trust/canary scores.
+- No-profile case resolves the configured backend server-side instead of falling back to `ollama`; Discover tab uses the fetched config too.
+
+### Verification
+- 748 tests pass, 0 failures. Version consistency ok. Verified here and on the Arc A770, including the no-profile (dead URL) and active-profile cases.
+
 ## [1.0.68] - 2026-11-29
 
 ### Fixed (preflight review on Arc A770)
