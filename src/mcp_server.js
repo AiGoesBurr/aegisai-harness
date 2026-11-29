@@ -48,6 +48,7 @@ function toolsList() {
   out.push(...require('./model_recipes').tools());
   out.push(...require('./reliability_skills').tools());
   out.push(...require('./model_fit').tools());
+  out.push(...require('./gguf_preflight').tools());
   out.push(...require('./code_graph').tools());
   out.push(...require('./prometheus').tools());
   out.push(...require('./data_query').tools());
@@ -134,6 +135,7 @@ async function callTool(name, args) {
   if (name.startsWith('recipe_')) return { content: [{ type: 'text', text: JSON.stringify(require('./model_recipes').dispatch(name, args)) }] };
   if (name.startsWith('reliability_skills')) return { content: [{ type: 'text', text: JSON.stringify(require('./reliability_skills').dispatch(name, args)) }] };
   if (name.startsWith('model_fit')) return { content: [{ type: 'text', text: JSON.stringify(require('./model_fit').dispatch(name, args)) }] };
+  if (name.startsWith('model_preflight')) { const r = await require('./gguf_preflight').dispatch(name, args); return { content: [{ type: 'text', text: JSON.stringify(r) }] }; }
   if (name.startsWith('code_graph')) return { content: [{ type: 'text', text: JSON.stringify(require('./code_graph').dispatch(name, args)) }] };
   if (name.startsWith('prometheus')) return { content: [{ type: 'text', text: JSON.stringify(require('./prometheus').dispatch(name, args)) }] };
   if (name.startsWith('data_query')) return { content: [{ type: 'text', text: JSON.stringify(require('./data_query').dispatch(name, args)) }] };

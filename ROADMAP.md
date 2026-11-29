@@ -3,13 +3,14 @@
 Tracked milestones. Checkboxes are the source of truth; update as work lands.
 
 ## Status & next
-- **Shipped:** v0.1–v1.0.66. See git history / CHANGELOG.md for per-version detail. The harness now has a polished, user-friendly GUI with streaming chat, model discovery, file browser, session search, conversation export, multi-model comparison, TUI, LSP, browser automation, reverse engineering, observability, and a full security/audit suite.
-- **Current version:** v1.0.66
+- **Shipped:** v0.1–v1.0.67. See git history / CHANGELOG.md for per-version detail. The harness now has a polished, user-friendly GUI with streaming chat, model discovery, file browser, session search, conversation export, multi-model comparison, TUI, LSP, browser automation, reverse engineering, observability, and a full security/audit suite.
+- **Current version:** v1.0.67
 - **Next priorities (agreed 2026-11-28 — address after pending cross-hardware validation):** these features must stay backend- and vendor-neutral; the tests below are examples, not target platforms.
   1. **Backend lifecycle control in the UI** — highest value. Stop / start / restart `llama-server` from one button, applying the active profile's `model`, `context`, `threads`, `gpuLayers` and `device`, plus a live health indicator. Reuses `backend_setup` + `hardware_profile`; removes the manual shell steps used to switch power/model settings.
   2. **Phase 6 items 1 and 3** — model interoperability spec export and community hardware-profile exchange are now feasible plumbing (model registry/store + hardware profiles already exist), not new research.
   3. **Web UI hardware status card** — small polish exposing `hardware_probe` (Vulkan/CUDA/Metal) through one API route and a panel.
 - **Validation pending:** cross-hardware checks including a second machine with an **Intel Arc A770 16 GB** — verify that backend setup, profile generation and prebuilt binaries work on a different vendor/architecture before the next implementation batch. Any result must be generalized, not hard-coded.
+- **New in v1.0.67:** Offline GGUF/model-file safety preflight (header + chat_template only) with warning-on-selection, launch-time warning, MCP tool and opt-in provenance hash; large-token-array false-positive fix from local testing.
 - **New in v1.0.61:** Fixed platform-specific test path in hardware_profile tests.
 - **New in v1.0.60:** Hardware profile system (shareable JSON, startup loader, UI/API/MCP tools) and a research/future queue for Kunlun K200, multi-model slots and CUDA validation.
 - **New in v1.0.48:** Phase 2 batch 2: reasoning tree index, network assertions, backend sweeps, token-lean code selection (4 modules, 10 tests); full staleness audit.
@@ -136,7 +137,7 @@ All items below are implemented; native toolchain integrations remain optional e
 
 All other backlog items from prior milestones have corresponding src/*.js modules and tests and are considered implemented.
 
-- **Current version:** v1.0.66
+- **Current version:** v1.0.67
 
 ---
 
@@ -470,6 +471,7 @@ These observations come from one development machine. **The harness is universal
 | Phase 6 items 1 & 3 (interop spec, community profiles) | **Planned — feasible now** | Export/validation plumbing over existing registry and profile modules |
 | Web UI hardware status card | **Planned polish** | Small; `hardware_probe` already exists |
 | Intel Arc A770 16 GB machine tests | **Scheduled (tomorrow)** | Validate llama.cpp Vulkan, profile generation, prebuilt binary on Intel GPU |
+| Root0ne/Malspark (MIT) + GGUF model-file safety | **Implemented (screen only)** — `src/gguf_preflight.js` | Malicious GGUFs need a vulnerable loader or an agent that executes model/tool output; a file sitting on disk does nothing. Real mechanisms: malicious `tokenizer.chat_template` exploiting SSTI in Python renderers (SGLang CVE-2026-5760, llama-cpp-python CVE-2024-34359), GGUF parser memory bugs in outdated llama.cpp, and behavioral backdoors in weights (undetectable statically). The offline screen reads only the header, `tokenizer.chat_template` and tensor offsets (NOT raw token tables — those produce false positives like `eval(` inside token text), warns on model scan and before `backend_setup` with `AEGISAI_ALLOW_UNTRUSTED_MODEL=1` as explicit override, and never blocks by default. Provenance SHA-256 check is opt-in. `model_preflight_scan` MCP tool available. Static scanning cannot detect behavioral backdoors; keep `--auto-approve` off for untrusted models. Malspark is an opt-in external deep-analysis service (Docker stack, REST/MCP, evidence ledger, MITRE ATT&CK) for suspicious samples — never bundled by default |
 | huggingface harness adapters + harbor-framework | **Research — no code yet** | RL-trained LoRA adapters inside unmodified harnesses (Pi/OpenCode/Hermes) cut tool calls 50–70% and tokens ~2× for coding tasks. Ideas worth adapting: `safeagents`-style tool-call governance during eval/training, verifier-scored task packs, and measuring efficiency on jointly solved tasks. Harbor's task format (`task.toml`, Docker environment, reward script, oracle) is a candidate for a portable AegisAi task-pack spec. Published GGUF adapters could be loaded with llama.cpp `--lora` on hardware that can hold the base model. The **technique is model-size agnostic**: a LoRA can be trained for any base model, and consumer hardware can do it, just much slower — RL rollout generation dominates the cost (HF used two B200s for a 27B model; a small model on one gaming GPU is possible but impractical at that scale). Caveat: LoRA weights are tied to the exact base model/layer shapes, so published adapters cannot be reused on a different base; gains were coding-specific and tied to a harness/model version. Future direction: harness as the rollout/governance layer (task packs, verifier, tool-call guardrails, token/tool logging) around an external, opt-in trainer — not an in-harness weight update |
 | MervinPraison/PraisonAI + praisonai-diagram | **Research — no code adapted** | Local privacy-first multi-agent patterns and offline interactive Mermaid walkthroughs; `diagram_gen` already covers the latter. Account `marvinpraison` is a 404 typo |
 | Blackfrost-AI (Cyber-Frost-Harness, thevoid, phosphor-ice, SmartGateway) | **Research — no code adapted** | Evidence-ledger + isolated target runtime, tamper-evident local security validation, tree-sitter structural intelligence with OTel, and OpenAI-compatible routing — overlapping patterns already in `evidence_bundle`, `verification_cert`, `code_graph`, `security_gates`, and router backend. False-refusal/small-model prompt-pack ideas are candidates for eval research |

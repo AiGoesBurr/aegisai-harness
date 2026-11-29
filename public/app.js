@@ -407,8 +407,8 @@ function ConfigModal({ cfg, setCfg, onClose }) {
                 ${scanResults.slice(0, 30).map((m) => html`
                   <div class="scan-item">
                     <span class="model-name">${m.name}</span>
-                    <span class="hint">${m.sizeGB > 0 ? m.sizeGB + ' GB' : ''} ${m.type ? '[' + m.type + ']' : ''}</span>
-                    ${m.type !== 'ollama' && m.path && !m.path.startsWith('ollama://') ? html`<button class="btn-sm" onClick=${() => { setLocal({ ...local, AEGISAI_MODEL: m.path }); toast('Selected ' + m.name, 'info'); }}>Use</button>` : null}
+                    <span class="hint">${m.sizeGB > 0 ? m.sizeGB + ' GB' : ''} ${m.type ? '[' + m.type + ']' : ''} ${m.safety && m.safety.warnings && m.safety.warnings.length ? html`<span title=${m.safety.warnings.join('; ')}>⚠️ review</span>` : ''}</span>
+                    ${m.type !== 'ollama' && m.path && !m.path.startsWith('ollama://') ? html`<button class="btn-sm" onClick=${() => { if (m.safety && m.safety.warnings && m.safety.warnings.length) toast('Model review: ' + m.safety.warnings[0], 'error'); setLocal({ ...local, AEGISAI_MODEL: m.path }); toast('Selected ' + m.name, 'info'); }}>Use</button>` : null}
                   </div>
                 `)}
               </div>

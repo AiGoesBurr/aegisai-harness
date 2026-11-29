@@ -220,10 +220,17 @@ async function ensure(type, opts) {
   }
 
   let started = false;
+  let preflight = null;
+  if (s.type === 'llamacpp' && opts.model && /\.gguf$/i.test(String(opts.model))) {
+    try {
+      preflight = await require('./gguf_preflight').scan(opts.model, { allowUntrusted: opts.allowUntrusted });
+      if (preflight.warnings.length) console.warn('[aegisai] model preflight:', preflight.warnings.join('; '));
+    } catch (e) { preflight = { ok: false, warnings: ['preflight unavailable: ' + String(e.message || e)], findings: [] }; }
+  }
   const alreadyRunning = await healthy(s.type, url, 1000);
   if (opts.start && s.start && installed && !alreadyRunning) {
     const args = launchArgs(s, opts);
-    if (!args) return { ok: false, error: 'a GGUF model path is required to start llama.cpp (pass "model")', installed, docs: s.docs };
+    if (!args) return { ok: false, error: 'a GGUF model path is required to start llama.cpp (pass "model")', installed, docs: s.docs, preflight };
     await stopOwned(s.type, url, opts.stopTimeoutMs || 5000);
     startOwned(s.type, url, binaryPath(s.binary) || s.start.cmd, args);
     started = true;
@@ -236,7 +243,7 @@ async function ensure(type, opts) {
     running = await healthy(s.type, url, 1500);
   }
   return { ok: running, type: s.type, installed, running, started, url, output: output.slice(-2000),
-    harnessOwned: isHarnessOwned(s.type, url), error: running ? null : 'backend did not become healthy at ' + url };
+    harnessOwned: isHarnessOwned(s.type, url), preflight, error: running ? null : 'backend did not become healthy at ' + url };
 }
 
 async function ensureFromProfile(profile, opts) {

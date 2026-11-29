@@ -2,6 +2,18 @@
 
 All notable changes to AegisAi Harness are documented here.
 
+## [1.0.67] - 2026-11-29
+
+### Added
+- **Offline GGUF/model-file safety preflight** (`src/gguf_preflight.js`): reads the GGUF header, `tokenizer.chat_template` and tensor offsets only — never raw token tables. Flags Jinja/SSTI primitives, code-execution and shell/download commands, raw-IP URLs, hidden control characters, structural anomalies and (opt-in) provenance hash mismatch. Warns on model scan and before `backend_setup` starts llama.cpp; never blocks by default. `AEGISAI_ALLOW_UNTRUSTED_MODEL=1` is the explicit override. `model_preflight_scan` MCP tool added.
+- **Limit documented:** static scanning cannot detect behavioral backdoors in weights; keep `--auto-approve` off for untrusted models.
+
+### Fixed
+- Header reading now seeks past large tokenizer/merge arrays instead of buffering a capped prefix — a real-machine test had produced false "truncated header" warnings on 17 of 25 local GGUFs.
+
+### Verification
+- 742 tests pass, 0 failures. Live launch on AMD RX 5700 XT: real b12833 llama-server, `ensure()`/`ensureFromProfile()` started and tracked the child, chat HTTP 200, preflight clean; external backend survived `stopOwnedChildren()`. 25 local GGUFs scanned with 0 findings.
+
 ## [1.0.66] - 2026-11-29
 
 ### Added / Fixed (coordinated backend + profile batch)

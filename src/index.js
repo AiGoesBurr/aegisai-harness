@@ -605,6 +605,16 @@ async function main() {
               if (!existingNames.has(bm.name)) found.push(bm);
             }
           } catch (e) {}
+          // Warn on model selection: screen only local GGUF headers/templates,
+          // capped to the first 30 shown in the UI so scans stay cheap.
+          try {
+            const pf = require('./gguf_preflight');
+            for (const m of found.slice(0, 30)) {
+              if (!m.path || !/\.gguf$/i.test(m.path) || m.path.includes('://')) continue;
+              const r = await pf.scan(m.path);
+              m.safety = { ok: r.ok, warnings: r.warnings, findings: r.findings };
+            }
+          } catch (e) {}
           sendJson(res, 200, { models: found, backend });
           return;
         }
