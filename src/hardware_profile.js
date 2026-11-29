@@ -114,7 +114,13 @@ function apply(profile) {
   if (p.threads) { process.env.AEGISAI_THREADS = String(p.threads); env.AEGISAI_THREADS = String(p.threads); }
   if (p.context) { process.env.AEGISAI_CONTEXT = String(p.context); env.AEGISAI_CONTEXT = String(p.context); }
   if (p.flags && p.flags.length) { process.env.AEGISAI_BACKEND_FLAGS = p.flags.join(' '); env.AEGISAI_BACKEND_FLAGS = process.env.AEGISAI_BACKEND_FLAGS; }
-  try { require('./backends').setBackend(p.backendType, env.BACKEND_URL); } catch (e) {}
+  try {
+    const b = require('./backends');
+    b.setBackend(p.backendType, env.BACKEND_URL);
+    // A profile that changes backend type must not leave the previous URL behind.
+    const resolved = b.getUrl();
+    if (resolved) { process.env.BACKEND_URL = resolved; env.BACKEND_URL = resolved; }
+  } catch (e) {}
   try {
     const settings = require('./settings');
     const s = settings.load() || {};
@@ -131,12 +137,25 @@ function suggest() {
   try {
     const t = require('./hardware_autotune').tune(null, { dryRun: true });
     const s = t.settings || {};
-    return { ok: true, profile: {
+    const b = require('./backends');
+    const backendType = b.getType() || s.backendType;
+    // Prefer the model actually configured/running locally over a generic tag
+    // that may not be installed.
+    let model = process.env.AEGISAI_MODEL || '';
+    if (!model) {
+      try {
+        const found = require('./model_discovery').scan([], 100, backendType) || [];
+        const local = found.find((m) => /\.(gguf|bin|safetensors)$/i.test(m.path || ''));
+        if (local) model = local.path;
+      } catch (e) {}
+    }
+    const profile = {
       name: 'auto-' + String(t.profile || 'detected').replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 40),
-      backendType: s.backendType, engine: s.engine, quant: s.quantization, context: Number(s.context) || 8192,
-      model: s.model,
+      backendType, engine: s.engine, quant: s.quantization, context: Number(s.context) || 8192,
       notes: String(t.note || '').slice(0, 500) || 'Generated from detected hardware — review before sharing.',
-    } };
+    };
+    if (model && model.length <= 260) profile.model = model;
+    return { ok: true, profile };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
 

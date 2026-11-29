@@ -2,6 +2,16 @@
 
 All notable changes to AegisAi Harness are documented here.
 
+## [1.0.64] - 2026-11-29
+
+### Fixed (issue #195 — cross-hardware validation on Intel Arc A770)
+- `hardware_profile.suggest()` now prefers the currently configured backend and a locally configured/available model instead of a generic unavailable Ollama tag.
+- `hardware_profile.apply()` resolves and persists the backend URL after changing backend type, so a stale llama.cpp URL is never left behind.
+- Two new regression tests in `tests/hardware_profile.test.js`.
+
+### Verification
+- 729 tests pass, 0 failures. Version consistency ok.
+
 ## [1.0.63] - 2026-11-28
 
 ### Fixed (issue #194)

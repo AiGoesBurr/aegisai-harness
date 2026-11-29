@@ -3,8 +3,8 @@
 Tracked milestones. Checkboxes are the source of truth; update as work lands.
 
 ## Status & next
-- **Shipped:** v0.1–v1.0.63. See git history / CHANGELOG.md for per-version detail. The harness now has a polished, user-friendly GUI with streaming chat, model discovery, file browser, session search, conversation export, multi-model comparison, TUI, LSP, browser automation, reverse engineering, observability, and a full security/audit suite.
-- **Current version:** v1.0.63
+- **Shipped:** v0.1–v1.0.64. See git history / CHANGELOG.md for per-version detail. The harness now has a polished, user-friendly GUI with streaming chat, model discovery, file browser, session search, conversation export, multi-model comparison, TUI, LSP, browser automation, reverse engineering, observability, and a full security/audit suite.
+- **Current version:** v1.0.64
 - **Next priorities (agreed 2026-11-28 — address after pending cross-hardware validation):** these features must stay backend- and vendor-neutral; the tests below are examples, not target platforms.
   1. **Backend lifecycle control in the UI** — highest value. Stop / start / restart `llama-server` from one button, applying the active profile's `model`, `context`, `threads`, `gpuLayers` and `device`, plus a live health indicator. Reuses `backend_setup` + `hardware_profile`; removes the manual shell steps used to switch power/model settings.
   2. **Phase 6 items 1 and 3** — model interoperability spec export and community hardware-profile exchange are now feasible plumbing (model registry/store + hardware profiles already exist), not new research.
@@ -136,7 +136,7 @@ All items below are implemented; native toolchain integrations remain optional e
 
 All other backlog items from prior milestones have corresponding src/*.js modules and tests and are considered implemented.
 
-- **Current version:** v1.0.63
+- **Current version:** v1.0.64
 
 ---
 
@@ -514,7 +514,7 @@ After the Phase 5 completion pass the harness has **92 of 96 planned items imple
 | Area | State |
 |---|---|
 | Shipped modules | 386 `src/*.js` modules across all six phases, all with MCP tools + tests |
-| Docs/licensing | README (386 modules, 727 tests), wiki, admin, issue template, THIRD_PARTY_NOTICES (full source matrix), docs/FUTURE_INTEGRATIONS (all research scans) current; version consistency + weekly submodule-bump workflows in place |
+| Docs/licensing | README (386 modules, 729 tests), wiki, admin, issue template, THIRD_PARTY_NOTICES (full source matrix), docs/FUTURE_INTEGRATIONS (all research scans) current; version consistency + weekly submodule-bump workflows in place |
 | Phase 1 (quick wins) | 18 of 18 done — **complete** |
 | Phase 2 (core inference) | 25 of 25 done — **complete** |
 | Phase 3 (product/UX) | 24 of 24 done — **complete** |

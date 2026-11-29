@@ -84,6 +84,40 @@ test('hardware_profile: applying a saved profile ignores harness metadata', () =
   assert.equal(applied.profile.saved, undefined);
 });
 
+test('hardware_profile: apply replaces stale URL when backend type changes', () => {
+  const b = require(path.join(SRC, 'backends'));
+  const oldType = b.getType();
+  const oldUrl = process.env.BACKEND_URL;
+  try {
+    b.setBackend('llamacpp', 'http://127.0.0.1:8081');
+    process.env.BACKEND_URL = 'http://127.0.0.1:8081';
+    const applied = hp.apply({ name: 'switch-ollama', backendType: 'ollama' });
+    assert.equal(applied.ok, true);
+    assert.equal(applied.env.BACKEND_URL, 'http://127.0.0.1:11434');
+    assert.equal(process.env.BACKEND_URL, 'http://127.0.0.1:11434');
+  } finally {
+    if (oldType) b.setBackend(oldType, oldUrl);
+    if (oldUrl == null) delete process.env.BACKEND_URL; else process.env.BACKEND_URL = oldUrl;
+  }
+});
+
+test('hardware_profile: suggest prefers current backend and configured model', () => {
+  const b = require(path.join(SRC, 'backends'));
+  const oldType = b.getType();
+  const oldModel = process.env.AEGISAI_MODEL;
+  try {
+    b.setBackend('llamacpp', 'http://127.0.0.1:8081');
+    process.env.AEGISAI_MODEL = 'local-only-model.gguf';
+    const s = hp.suggest();
+    assert.equal(s.ok, true);
+    assert.equal(s.profile.backendType, 'llamacpp');
+    assert.equal(s.profile.model, 'local-only-model.gguf');
+  } finally {
+    if (oldType) b.setBackend(oldType);
+    if (oldModel == null) delete process.env.AEGISAI_MODEL; else process.env.AEGISAI_MODEL = oldModel;
+  }
+});
+
 test('hardware_profile: startup loader, routes and MCP tools wired', () => {
   const root = path.join(__dirname, '..');
   const idx = fs.readFileSync(path.join(root, 'src', 'index.js'), 'utf8');

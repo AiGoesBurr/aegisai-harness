@@ -23,7 +23,7 @@ What actually happened.
 ## Environment
 - OS: [e.g. Windows 11]
 - Node.js version: [e.g. 22.13.0]
-- AegisAi Harness version: [e.g. 1.0.63]
+- AegisAi Harness version: [e.g. 1.0.64]
 - Backend: [e.g. Ollama llama3.2:3b]
 
 ## Logs
