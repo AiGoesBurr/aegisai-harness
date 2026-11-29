@@ -220,7 +220,7 @@ async function backendChatImpl(bodyObj, onChunk, signal) {
       if (!r.ok) throw new Error('Chat failed: ' + r.status);
       const data = await r.json();
       const msg = data.message || {};
-      return { status: 200, data: { message: { role: 'assistant', content: msg.content || '', tool_calls: msg.tool_calls }, done: true, eval_count: data.eval_count || 0, prompt_eval_count: data.prompt_eval_count || 0 } };
+      return { status: 200, data: { message: { role: 'assistant', content: msg.content || '', reasoning_content: msg.thinking || msg.reasoning_content || '', tool_calls: msg.tool_calls }, done: true, eval_count: data.eval_count || 0, prompt_eval_count: data.prompt_eval_count || 0 } };
     }
     const r = await fetch(state.url + '/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -229,7 +229,7 @@ async function backendChatImpl(bodyObj, onChunk, signal) {
     if (!r.ok) throw new Error('Chat failed: ' + r.status);
     const reader = r.body.getReader();
     const decoder = new TextDecoder();
-    let buf = '', fullContent = '', toolCalls = null, promptTokens = 0, completionTokens = 0;
+    let buf = '', fullContent = '', fullReasoning = '', toolCalls = null, promptTokens = 0, completionTokens = 0;
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -242,7 +242,7 @@ async function backendChatImpl(bodyObj, onChunk, signal) {
           const obj = JSON.parse(trimmed);
           if (obj.message) {
             if (obj.message.content) { fullContent += obj.message.content; if (onChunk) onChunk({ type: 'token', content: obj.message.content }); }
-            if (obj.message.thinking) { if (onChunk) onChunk({ type: 'thinking', content: obj.message.thinking }); }
+            if (obj.message.thinking) { fullReasoning += obj.message.thinking; if (onChunk) onChunk({ type: 'thinking', content: obj.message.thinking }); }
             if (obj.message.tool_calls) { toolCalls = mergeToolCalls(toolCalls, obj.message.tool_calls); if (onChunk) onChunk({ type: 'tool_calls', tool_calls: obj.message.tool_calls }); }
           }
           if (obj.eval_count) completionTokens = obj.eval_count;
@@ -251,7 +251,7 @@ async function backendChatImpl(bodyObj, onChunk, signal) {
         } catch (e) {}
       }
     }
-    return { status: 200, data: { message: { role: 'assistant', content: fullContent, tool_calls: toolCalls }, done: true, eval_count: completionTokens, prompt_eval_count: promptTokens } };
+    return { status: 200, data: { message: { role: 'assistant', content: fullContent, reasoning_content: fullReasoning, tool_calls: toolCalls }, done: true, eval_count: completionTokens, prompt_eval_count: promptTokens } };
   }
 
   // OpenAI-compat
@@ -279,11 +279,12 @@ async function backendChatImpl(bodyObj, onChunk, signal) {
     const data = await r.json();
     const choice = (data && data.choices && data.choices[0]) || {};
     const msg = choice.message || {};
+    const reasoning = msg.reasoning_content || msg.thinking || '';
     const usage = (data && data.usage) || {};
     if (onChunk && msg.content) onChunk({ type: 'token', content: msg.content });
     if (onChunk) onChunk({ type: 'done' });
     return { status: 200, data: {
-      message: { role: msg.role || 'assistant', content: msg.content || '', tool_calls: msg.tool_calls || null },
+      message: { role: msg.role || 'assistant', content: msg.content || '', reasoning_content: reasoning, tool_calls: msg.tool_calls || null },
       done: true,
       eval_count: usage.completion_tokens || 0,
       prompt_eval_count: usage.prompt_tokens || 0,
@@ -292,7 +293,7 @@ async function backendChatImpl(bodyObj, onChunk, signal) {
 
   const reader = r.body.getReader();
   const decoder = new TextDecoder();
-  let fullContent = '', buf = '', promptTokens = 0, completionTokens = 0, toolCalls = null;
+  let fullContent = '', fullReasoning = '', buf = '', promptTokens = 0, completionTokens = 0, toolCalls = null;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -307,13 +308,14 @@ async function backendChatImpl(bodyObj, onChunk, signal) {
         const obj = JSON.parse(payload);
         const delta = (obj.choices && obj.choices[0] && obj.choices[0].delta) || {};
         if (delta.content) { fullContent += delta.content; if (onChunk) onChunk({ type: 'token', content: delta.content }); }
+        if (delta.reasoning_content || delta.thinking) fullReasoning += (delta.reasoning_content || delta.thinking);
         if (delta.tool_calls) { toolCalls = mergeToolCalls(toolCalls, delta.tool_calls); if (onChunk) onChunk({ type: 'tool_calls', tool_calls: delta.tool_calls }); }
         if (obj.usage) { promptTokens = obj.usage.prompt_tokens || promptTokens; completionTokens = obj.usage.completion_tokens || completionTokens; }
       } catch (_) {}
     }
   }
   if (onChunk) onChunk({ type: 'done' });
-  return { status: 200, data: { message: { role: 'assistant', content: fullContent, tool_calls: toolCalls }, done: true, eval_count: completionTokens, prompt_eval_count: promptTokens } };
+  return { status: 200, data: { message: { role: 'assistant', content: fullContent, reasoning_content: fullReasoning, tool_calls: toolCalls }, done: true, eval_count: completionTokens, prompt_eval_count: promptTokens } };
 }
 
 async function backendListModels() {
