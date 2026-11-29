@@ -267,6 +267,15 @@ function ConfigModal({ cfg, setCfg, onClose }) {
   const [profiles, setProfiles] = useState([]);
   const [importText, setImportText] = useState('');
   const [safety, setSafety] = useState(null);
+  const [trust, setTrust] = useState(null);
+
+  async function loadTrust() {
+    try {
+      const d = await API('/api/models/trust');
+      setTrust(d && d.ok ? d : null);
+    } catch (e) { setTrust(null); } // ledger not installed yet — hide the fields
+  }
+  useEffect(() => { if (tab === 'config') loadTrust(); }, [tab]);
 
   async function loadSafety() {
     const out = {};
@@ -370,7 +379,27 @@ function ConfigModal({ cfg, setCfg, onClose }) {
             <p class="hint">Profile: <strong>${activeProfile ? activeProfile.name : 'none'}</strong>${activeProfile && activeProfile.model ? ' · ' + String(activeProfile.model).split(/[\\/]/).pop() : ''}${safety && safety.contextLimit ? ' · context ' + safety.contextLimit : ''}</p>
             <p class="hint">Model scan: ${scanResults.length ? flaggedCount + ' of ' + scanResults.length + ' flagged' : 'not run yet'}</p>
             <button class="btn-secondary" onClick=${() => { scanDrives(); setTab('discover'); }}>Scan models</button>
-            <p class="hint">Static screening cannot detect behavioral backdoors in weights. Keep auto-approve off for untrusted models.</p>
+            ${trust && Array.isArray(trust.models) ? html`
+              <h3 style="margin-top:12px">Model trust ledger</h3>
+              ${trust.models.length === 0 ? html`<p class="hint">No pinned models yet.</p>` : trust.models.slice(0, 30).map((m) => html`
+                <div class="model-item">
+                  <span class="model-name">${m.pathHint || String(m.sha256 || '').slice(0, 12)}</span>
+                  <span class="hint">${m.source || 'local'}${m.quant ? ' · ' + m.quant : ''}${m.license ? ' · ' + m.license : ''} · ${m.trusted ? 'trusted' : 'unreviewed'}</span>
+                  ${m.canary ? html`<span class="hint">canary ${m.canary.passed ? 'passed' : 'failed'} · ${Array.isArray(m.canary.cases) ? m.canary.cases.filter((c) => c.passed).length : 0}/${Array.isArray(m.canary.cases) ? m.canary.cases.length : 0} cases</span>` : html`<span class="hint">canary: not run</span>`}
+                  ${m.preflight && Array.isArray(m.preflight.warnings) && m.preflight.warnings.length ? html`<span class="hint">⚠️ ${m.preflight.warnings.length} preflight warning(s)</span>` : null}
+                  <button class="btn-sm" onClick=${async () => {
+                    try {
+                      const r = await apiFetch('/api/models/trust', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sha256: m.sha256, trusted: !m.trusted, notes: m.notes || '' }) });
+                      const d = await r.json().catch(() => ({}));
+                      if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                      toast(m.trusted ? 'Marked unreviewed' : 'Marked trusted', 'success');
+                      loadTrust();
+                    } catch (e) { toast('Trust update failed: ' + e.message, 'error'); }
+                  }}>${m.trusted ? 'Untrust' : 'Trust'}</button>
+                </div>
+              `)}
+            ` : null}
+            <p class="hint">Static screening cannot detect behavioral backdoors in weights. Keep auto-approve off for untrusted models. Canary score is passed-case count, not a safety proof.</p>
           </div>
         ` : null}
         ${tab === 'models' ? html`
