@@ -513,8 +513,8 @@ After the Phase 5 completion pass the harness has **92 of 96 planned items imple
 
 | Area | State |
 |---|---|
-| Shipped modules | 384 `src/*.js` modules across all six phases, all with MCP tools + tests |
-| Docs/licensing | README (384 modules, 710 tests), wiki, admin, issue template, THIRD_PARTY_NOTICES (full source matrix), docs/FUTURE_INTEGRATIONS (all research scans) current; version consistency + weekly submodule-bump workflows in place |
+| Shipped modules | 386 `src/*.js` modules across all six phases, all with MCP tools + tests |
+| Docs/licensing | README (386 modules, 727 tests), wiki, admin, issue template, THIRD_PARTY_NOTICES (full source matrix), docs/FUTURE_INTEGRATIONS (all research scans) current; version consistency + weekly submodule-bump workflows in place |
 | Phase 1 (quick wins) | 18 of 18 done — **complete** |
 | Phase 2 (core inference) | 25 of 25 done — **complete** |
 | Phase 3 (product/UX) | 24 of 24 done — **complete** |
