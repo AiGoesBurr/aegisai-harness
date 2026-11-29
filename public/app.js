@@ -273,8 +273,10 @@ function ConfigModal({ cfg, setCfg, onClose }) {
     try {
       const hp = await API('/api/hardware-profile');
       out.profile = hp.active || null;
-      const type = (out.profile && (out.profile.backendType || out.profile.engine)) || cfg.BACKEND_TYPE || 'ollama';
-      const bs = await API('/api/backend/setup?type=' + encodeURIComponent(type));
+      const type = out.profile && (out.profile.backendType || out.profile.engine);
+      // With no profile, let the server resolve the configured backend —
+      // cfg can be stale and the fetched config lives in local.
+      const bs = await API('/api/backend/setup' + (type ? '?type=' + encodeURIComponent(type) : ''));
       out.backend = bs.ok ? bs : null;
       const ctx = await API('/api/context');
       out.contextLimit = ctx.limit;
@@ -363,8 +365,8 @@ function ConfigModal({ cfg, setCfg, onClose }) {
             </label>
           `)}
           <div class="discover-section" style="margin-top:16px">
-            <h3>Model safety &amp; status</h3>
-            <p class="hint">Backend: <strong>${(safety && safety.backend && safety.backend.type) || cfg.BACKEND_TYPE || 'auto'}</strong> ${safety && safety.backend ? (safety.backend.running ? '· ready' : '· offline') : ''} ${safety && safety.backend ? (safety.backend.harnessOwned ? '· harness-managed' : '· external') : ''} ${safety && safety.backend && safety.backend.url ? '· ' + safety.backend.url : ''}</p>
+            <h3>Model safety and status</h3>
+            <p class="hint">Backend: <strong>${(safety && safety.backend && safety.backend.type) || local.BACKEND_TYPE || 'auto'}</strong> ${safety && safety.backend ? (safety.backend.running ? '· ready' : '· offline') : ''} ${safety && safety.backend ? (safety.backend.harnessOwned ? '· harness-managed' : '· external') : ''} ${safety && safety.backend && safety.backend.url ? '· ' + safety.backend.url : ''}</p>
             <p class="hint">Profile: <strong>${activeProfile ? activeProfile.name : 'none'}</strong>${activeProfile && activeProfile.model ? ' · ' + String(activeProfile.model).split(/[\\/]/).pop() : ''}${safety && safety.contextLimit ? ' · context ' + safety.contextLimit : ''}</p>
             <p class="hint">Model scan: ${scanResults.length ? flaggedCount + ' of ' + scanResults.length + ' flagged' : 'not run yet'}</p>
             <button class="btn-secondary" onClick=${() => { scanDrives(); setTab('discover'); }}>Scan models</button>
@@ -425,7 +427,7 @@ function ConfigModal({ cfg, setCfg, onClose }) {
         ${tab === 'discover' ? html`
           <div class="discover-section">
             <h3>Scan for Local Models</h3>
-            <p class="hint">Active backend: <strong>${cfg.BACKEND_TYPE || 'auto'}</strong>. Scan drives and directories for model files compatible with your backend.</p>
+            <p class="hint">Active backend: <strong>${local.BACKEND_TYPE || safety && safety.backend && safety.backend.type || 'auto'}</strong>. Scan drives and directories for model files compatible with your backend.</p>
             <div class="search-bar">
               <input value=${scanRoot} onInput=${(e) => setScanRoot(e.target.value)} placeholder="Leave empty for default roots, or enter a path (e.g. D:\\models)" style="flex:1" />
               <button class="btn-primary" onClick=${scanDrives} disabled=${scanning}>${scanning ? 'Scanning...' : 'Scan'}</button>
